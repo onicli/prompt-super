@@ -1,140 +1,75 @@
-[English](README.md) | [Tiếng Việt](README.vi.md) | **简体中文**
+[English](./README.md) | [Tiếng Việt](./README.vi.md) | 简体中文
 
 # prompt-super
 
-一个用于编写、修订、精简、评审、拆分以及跨工具迁移 AI 提示词（Prompt）的 Agent Skill。
+面向工程实践的 Agent Skill（`SKILL.md`），用于规范化编写提示词、无损改写与压缩、歧义审查，以及在不同编程 Agent、工作流管道、调研任务和媒体生成工具之间进行运行时适配。
 
-`prompt-super` 可以将零散的需求转化为可直接粘贴到新对话中的高质量提示词——严格保留原有的约束、数字、例外情况、执行顺序与目标工具语义，不添加冗余废话或未经要求的基础设施建议。
+生产环境中大多数 Prompt 失效本质上是契约（Contract）失效：在已授权执行任务时却反过来输出一段 Prompt 模板、精简文本时丢掉否定约束、编造不存在的 CLI 参数或 MCP 服务，或者把必须由运行环境强制执行的限制（如只读沙箱、JSON Schema 校验）写进自然语言里指望模型自觉遵守。`prompt-super` 将 Prompt 视为严格的接口规范。
 
-> 上游来源：基于 [`nidhinjs/prompt-master`](https://github.com/nidhinjs/prompt-master)（`49b3a72469b1e7287d66387004ccfcca90e5968a`）。
+## 安装
 
-## 核心特性
-
-- **明确交付物边界**：准确区分“直接执行任务”与“为其他 AI 工具编写提示词”，绝不用提示词替代用户已授权的实际工作。
-- **高保真修订与精简**：保留名称、数值、例外条款、必需顺序、输出格式与修改限制；精简时优先删去重复指令，再做压缩。
-- **精准评审反馈**：直接引用容易产生歧义的表述并说明两种可能的不同理解，除非用户要求，否则不擅自重写。
-- **克制澄清缺失信息**：优先复用已有上下文；仅在答案会实质性改变结果时才分组提问。
-- **跨工具迁移适配**：支持在 **Claude Code**、**Codex CLI**、**Antigravity CLI**、编程助手、自动化流程、写作/调研工作流以及图像/音频/视频/3D 生成工具之间无损迁移提示词，并将命令行与沙盒权限配置放在提示词正文之外。
-- **多语言支持**：支持按要求使用英语、越南语、中文等任意语言编写与回复；未指定语言时默认使用用户的提问语言。
-
-## 安装指南
-
-### 方式一：使用 `npx skills` 安装（推荐）
-
-需要 **Node.js 22.20 及以上版本**，支持 Antigravity、Claude Code、Codex、Cursor、OpenCode、Gemini CLI 等主流 Agent。
+直接在当前项目目录或全局安装本 Skill：
 
 ```bash
-# 安装前预览仓库中包含的 Skill
-npx skills add onicli/prompt-super --list
-
-# 安装到当前项目（交互式选择 Agent）
+# 项目级安装
 npx skills add onicli/prompt-super
 
-# 全局安装（所有项目可用）
+# 全局安装
 npx skills add onicli/prompt-super -g
 ```
 
-按指定 Agent 进行非交互式快速安装：
+或手动克隆到对应 Agent 的 Skill 目录：
 
-```bash
-# Antigravity / Antigravity CLI
-npx skills add onicli/prompt-super -g -a antigravity -y
-npx skills add onicli/prompt-super -g -a antigravity-cli -y
+| 运行环境 | 项目级路径 | 全局路径 | 调用方式 |
+| --- | --- | --- | --- |
+| Antigravity / Antigravity CLI | `.agents/skills/prompt-super/` | `~/.gemini/config/skills/prompt-super/` | `/prompt-super` |
+| Claude Code | `.claude/skills/prompt-super/` | `~/.claude/skills/prompt-super/` | `/prompt-super` |
+| Codex CLI | `.agents/skills/prompt-super/` | `~/.agents/skills/prompt-super/` | `$prompt-super` |
 
-# Claude Code
-npx skills add onicli/prompt-super -g -a claude-code -y
+## 核心工程契约
 
-# Codex CLI 与 Cursor
-npx skills add onicli/prompt-super -g -a codex -a cursor -y
-```
+[`SKILL.md`](./SKILL.md) 强制执行四项规则：
 
-免安装单次试用：
+1. **交付物消歧（Deliverable Disambiguation）**  
+   当用户明确授权执行实际工作时，绝不以一段 Prompt 取而代之；反之，引号内作为待修改文本提供的指令只能被编辑，不得擅自执行。
 
-```bash
-npx skills use onicli/prompt-super@prompt-super
-```
+2. **无损修订与压缩（Lossless Revision）**  
+   保留精确标识符、数值边界、步骤顺序、输出格式、例外条件及修改范围限制。压缩篇幅时优先删减重复表达，严禁抹平语义差异（例如 `"publish 前先确认"` 与 `"绝不 publish"` 必须严格区分）。当用户要求评审时，仅引用存在歧义的原句，不擅自重写。
 
-### 方式二：手动安装（Git Clone）
+3. **复用上下文与最小化澄清**  
+   优先从代码仓库或已提供输入中提取事实；仅在缺失条件会实质改变产物时一次性合并追问。
 
-将本仓库直接克隆到对应 Agent 的技能目录中：
+4. **Prompt 文本与运行时配置分离**  
+   Prompt 只保留行为指令，将执行级约束下沉到真实的 CLI 参数或环境设置。绝不虚构函数、外部集成或 MCP 服务；凭据仅按变量名/连接名引用；输出任何 CLI 参数前必须通过 `--help` 或官方文档核验。
 
-| Agent | 项目级目录 | 全局目录 |
-| --- | --- | --- |
-| **Antigravity / Antigravity CLI** | `.agents/skills/prompt-super/` | `~/.gemini/config/skills/prompt-super/` |
-| **Claude Code** | `.claude/skills/prompt-super/` | `~/.claude/skills/prompt-super/` |
-| **Codex CLI / 通用规范** | `.agents/skills/prompt-super/` | `~/.agents/skills/prompt-super/` |
+## 架构设计：按需渐进加载（Progressive Disclosure）
 
-示例（为 Antigravity 全局安装）：
-
-```bash
-git clone https://github.com/onicli/prompt-super.git ~/.gemini/config/skills/prompt-super
-```
-
-示例（为 Claude Code 全局安装）：
-
-```bash
-git clone https://github.com/onicli/prompt-super.git ~/.claude/skills/prompt-super
-```
-
-### 管理与更新 Skill
-
-```bash
-# 查看已安装的 Skill
-npx skills list
-
-# 检查是否有更新
-npx skills check
-
-# 更新 prompt-super
-npx skills update prompt-super
-
-# 卸载 prompt-super
-npx skills remove prompt-super
-```
-
-## 使用方法
-
-在支持的工具中显式调用该 Skill，或直接用自然语言提出需求：
-
-- **Antigravity / Claude Code**：`/prompt-super`
-- **Codex CLI**：`$prompt-super`
-
-### 使用示例
-
-```text
-/prompt-super 为 Claude Code 编写一条提示词，用于检查已暂存的文档变更中是否存在失效的相对路径链接，严禁修改任何文件。
-```
-
-```text
-/prompt-super 精简下面这条提示词，必须保留所有排除条件与输出格式要求：[粘贴提示词]
-```
-
-```text
-/prompt-super 将这条 Codex CLI 只读审查提示词迁移到 Antigravity CLI，并单独说明沙盒权限差异。
-```
-
-```text
-/prompt-super 评审这条提示词，指出哪些表述容易让不同读者产生歧义：[粘贴提示词]
-```
-
-## 仓库结构
+为控制基础上下文开销（约 4 KB），`SKILL.md` 仅保留核心不变量和路由表，各领域及运行时适配器存放在 `references/` 下按需读取：
 
 ```text
 prompt-super/
-├── SKILL.md                             # Skill 核心指令与工作流规范
-├── LICENSE                              # MIT 开源协议
-├── README.md                            # 英文文档 (English)
-├── README.vi.md                         # 越南语文档 (Tiếng Việt)
-├── README.zh-CN.md                      # 简体中文文档
+├── SKILL.md                         # 核心契约与参考文件路由
+├── LICENSE                          # MIT 许可证
 └── references/
-    ├── antigravity-cli.md               # Antigravity CLI 路径与参数参考
-    ├── claude-code.md                   # Claude Code 安装与迁移参考
-    ├── codex-cli.md                     # Codex CLI 安装与参数参考
-    ├── coding-and-workflows.md          # 代码代理、UI 生成与自动化工作流规则
-    ├── media.md                         # 图像、视频、音频与 3D 提示词规范
-    └── text-and-research.md             # 文本写作、调研与结构化输出规范
+    ├── antigravity-cli.md           # Antigravity CLI 参数、沙箱与 JSON Schema 规范
+    ├── claude-code.md               # Claude Code 权限模式与非交互参数
+    ├── codex-cli.md                 # Codex CLI 配置档、沙箱模式与输出 Schema
+    ├── coding-and-workflows.md      # 编程 Agent、UI 生成、浏览器及 Zapier/Make/n8n
+    ├── text-and-research.md         # 文案约束、调研信源校验与结构化输出规范
+    └── media.md                     # 静态图像（ComfyUI）、视频、语音/SSML 与 3D 绑定
 ```
 
-## 开源协议
+### 示例：跨 CLI 运行时适配
 
-[MIT](LICENSE)
+将自动化审查任务从 **Codex CLI** 迁移到 **Antigravity CLI** 时，`prompt-super` 会显式拆分提示词文本与运行参数，而非将 CLI 逻辑混入文本：
+
+- **任务目标**：在不修改文件的前提下审计 `src/billing/refund.ts`，并按指定 Schema 返回 JSON。
+- **Prompt 文本**：仅聚焦于检查 `src/billing/refund.ts` 中的竞态条件与重复退款边界情况，引用行号范围，不输出未要求的补丁建议。
+- **运行时配置（独立于 Prompt）**：通过 `--sandbox`（或 `--mode plan`）强制只读访问，通过 `-p` / `--output-format` / `--json-schema` 约束结构化输出——不依赖 Prompt 中的“请勿修改文件”充当安全边界。
+
+同样地，在 `claude -p --permission-mode plan`、`codex exec --sandbox read-only --output-schema` 与 Antigravity CLI 之间迁移时，仅输出对应适配器中已验证的真实参数。
+
+## 上游归属与许可证
+
+- **许可证**：[MIT](./LICENSE)
+- **上游来源**：基于 `nidhinjs/prompt-master`（提交 `49b3a72469b1e7287d66387004ccfcca90e5968a`，见 [`SKILL.md`](./SKILL.md) 声明）。

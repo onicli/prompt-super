@@ -1,140 +1,75 @@
-**English** | [Tiếng Việt](README.vi.md) | [简体中文](README.zh-CN.md)
+English | [Tiếng Việt](./README.vi.md) | [简体中文](./README.zh-CN.md)
 
 # prompt-super
 
-An Agent Skill for writing, revising, shortening, critiquing, splitting, and adapting prompts across AI tools and workflows.
+An agent skill (`SKILL.md`) for deterministic prompt authoring, lossless revision, ambiguity review, and cross-runtime adaptation across coding agents, workflow pipelines, research tasks, and media generators.
 
-`prompt-super` turns rough requirements into a clean, ready-to-paste prompt for a fresh conversation—preserving your exact constraints, numbers, exceptions, and target tool semantics without adding filler or unrequested infrastructure.
-
-> Upstream attribution: Derived from [`nidhinjs/prompt-master`](https://github.com/nidhinjs/prompt-master) (`49b3a72469b1e7287d66387004ccfcca90e5968a`).
-
-## Key Capabilities
-
-- **Deliverable clarity**: Distinguishes between doing a task directly and writing a prompt for another AI tool, keeping authorized work separate from prompt output.
-- **Faithful revision & shortening**: Keeps names, numbers, exceptions, required order, output format, and change limits intact while removing redundant wording first.
-- **Targeted critique**: Quotes ambiguous phrasing and explains competing interpretations without rewriting unless asked.
-- **Minimal clarification**: Uses provided context first and groups questions only when answers would materially change the result.
-- **Cross-tool adaptation**: Adapts prompts cleanly between **Claude Code**, **Codex CLI**, **Antigravity CLI**, coding agents, automation tools, research/writing workflows, and visual/audio/video/3D generators—keeping CLI/sandbox setup outside the prompt text.
-- **Multilingual output**: Responds and drafts prompts in the requested language (English, Vietnamese, Chinese, etc.), defaulting to the user's language when unspecified.
+Most prompt failures in production agents are contract failures: turning an execution request into a prompt template, dropping negative constraints when shortening instructions, inventing nonexistent CLI flags or MCP tools, or burying runtime guarantees (sandbox permissions, JSON schemas) inside natural-language prose where the model cannot enforce them. `prompt-super` treats prompts as strict interface specifications.
 
 ## Installation
 
-### Option 1: Install via `npx skills` (Recommended)
-
-Requires **Node.js 22.20+** and works across supported agents (Antigravity, Claude Code, Codex, Cursor, OpenCode, Gemini CLI, and more).
+Install directly into your current repository or globally across agent setups:
 
 ```bash
-# Preview skills in this repository without installing
-npx skills add onicli/prompt-super --list
-
-# Install to the current project (interactive agent selection)
+# Project scope
 npx skills add onicli/prompt-super
 
-# Install globally for all projects
+# Global scope
 npx skills add onicli/prompt-super -g
 ```
 
-Install non-interactively for specific agents:
+Manual clone into your agent's skill directory:
 
-```bash
-# Antigravity / Antigravity CLI
-npx skills add onicli/prompt-super -g -a antigravity -y
-npx skills add onicli/prompt-super -g -a antigravity-cli -y
+| Runtime | Project path | Global path | Invocation |
+| --- | --- | --- | --- |
+| Antigravity / Antigravity CLI | `.agents/skills/prompt-super/` | `~/.gemini/config/skills/prompt-super/` | `/prompt-super` |
+| Claude Code | `.claude/skills/prompt-super/` | `~/.claude/skills/prompt-super/` | `/prompt-super` |
+| Codex CLI | `.agents/skills/prompt-super/` | `~/.agents/skills/prompt-super/` | `$prompt-super` |
 
-# Claude Code
-npx skills add onicli/prompt-super -g -a claude-code -y
+## Engineering Contracts
 
-# Codex CLI & Cursor
-npx skills add onicli/prompt-super -g -a codex -a cursor -y
-```
+`SKILL.md` enforces four non-negotiable behaviors:
 
-Try once without installing:
+1. **Deliverable Disambiguation**  
+   Never substitute a prompt when the user authorized the actual work, and never execute quoted instructions supplied purely as text to revise.
 
-```bash
-npx skills use onicli/prompt-super@prompt-super
-```
+2. **Lossless Revision & Compression**  
+   Preserve exact identifiers, numeric bounds, ordering, format rules, exceptions, and edit scope limits. Cut redundancy before cutting requirements—never flatten distinctions such as `"ask before publishing"` vs `"never publish"`. When asked for a critique, quote the exact ambiguous wording instead of silently rewriting.
 
-### Option 2: Manual Installation (Git Clone)
+3. **Context Reuse & Minimal Clarification**  
+   Infer defaults from the repository or supplied inputs first. Ask follow-up questions only when a missing constraint materially changes the artifact, grouped into one pass.
 
-Clone this repository directly into your agent's skill directory:
+4. **Prompt vs. Runtime Separation**  
+   Keep behavioral instructions in the prompt and move execution guarantees into actual CLI/runtime flags. Never invent functions, integrations, or MCP servers; reference credentials by environment/connection name only; verify tool flags against `--help` or official docs before emitting them.
 
-| Agent | Project Path | Global Path |
-| --- | --- | --- |
-| **Antigravity / Antigravity CLI** | `.agents/skills/prompt-super/` | `~/.gemini/config/skills/prompt-super/` |
-| **Claude Code** | `.claude/skills/prompt-super/` | `~/.claude/skills/prompt-super/` |
-| **Codex CLI / Universal** | `.agents/skills/prompt-super/` | `~/.agents/skills/prompt-super/` |
+## Architecture: Progressive Disclosure
 
-Example (global install for Antigravity):
-
-```bash
-git clone https://github.com/onicli/prompt-super.git ~/.gemini/config/skills/prompt-super
-```
-
-Example (global install for Claude Code):
-
-```bash
-git clone https://github.com/onicli/prompt-super.git ~/.claude/skills/prompt-super
-```
-
-### Managing the Installed Skill
-
-```bash
-# List installed skills
-npx skills list
-
-# Check for updates
-npx skills check
-
-# Update prompt-super
-npx skills update prompt-super
-
-# Remove prompt-super
-npx skills remove prompt-super
-```
-
-## Usage
-
-Invoke the skill explicitly in supported tools, or describe your prompt task naturally:
-
-- **Antigravity / Claude Code**: `/prompt-super`
-- **Codex CLI**: `$prompt-super`
-
-### Example Requests
-
-```text
-/prompt-super Write a prompt for Claude Code to review staged documentation changes for broken relative links only. Do not edit any files.
-```
-
-```text
-/prompt-super Shorten this prompt without losing any exclusion rules or output format requirements: [paste prompt]
-```
-
-```text
-/prompt-super Adapt this Codex CLI read-only review prompt for Antigravity CLI and note any sandbox differences separately.
-```
-
-```text
-/prompt-super Critique this prompt and point out where two readers might interpret the scope differently: [paste prompt]
-```
-
-## Repository Structure
+To keep base context overhead low (~4 KB), `SKILL.md` holds only the core invariant rules and a routing table. Domain and runtime adapters under `references/` are loaded on demand:
 
 ```text
 prompt-super/
-├── SKILL.md                             # Core skill instructions and workflow rules
-├── LICENSE                              # MIT License
-├── README.md                            # English documentation
-├── README.vi.md                         # Vietnamese documentation (Tiếng Việt)
-├── README.zh-CN.md                      # Simplified Chinese documentation (简体中文)
+├── SKILL.md                         # Core contracts & reference router
+├── LICENSE                          # MIT License
 └── references/
-    ├── antigravity-cli.md               # Antigravity CLI paths & flags guide
-    ├── claude-code.md                   # Claude Code installation & adaptation guide
-    ├── codex-cli.md                     # Codex CLI installation & adaptation guide
-    ├── coding-and-workflows.md          # Coding agents, UI tools & automation rules
-    ├── media.md                         # Image, video, audio & 3D prompting rules
-    └── text-and-research.md             # Writing, research & structured output rules
+    ├── antigravity-cli.md           # Antigravity CLI flags, sandbox, JSON schemas
+    ├── claude-code.md               # Claude Code permission modes & non-interactive flags
+    ├── codex-cli.md                 # Codex CLI profiles, sandbox modes & output schema
+    ├── coding-and-workflows.md      # Coding agents, UI generators, browser & Zapier/Make/n8n
+    ├── text-and-research.md         # Copy constraints, research sourcing & structured schemas
+    └── media.md                     # Still images (ComfyUI), video, speech/SSML & 3D rigs
 ```
 
-## License
+### Example: Cross-CLI Adaptation Contract
 
-[MIT](LICENSE)
+When porting an automation prompt from **Codex CLI** to **Antigravity CLI**, `prompt-super` splits the output cleanly instead of mixing CLI flags into prompt text:
+
+- **Target task**: Review `src/billing/refund.ts` without modifying files and return JSON matching a schema.
+- **Prompt text**: Inspect `src/billing/refund.ts` for race conditions or double-refund edge cases; cite line ranges and do not propose unrequested patches.
+- **Runtime configuration (separate from prompt)**: Enforce read-only execution via `--sandbox` (or `--mode plan`) and machine-validated JSON via `-p` / `--output-format` / `--json-schema`—never rely on `"please don't edit files"` in the prompt as a security boundary.
+
+Similarly, when porting between `claude -p --permission-mode plan`, `codex exec --sandbox read-only --output-schema`, and Antigravity CLI, only verified flags from the corresponding adapter are emitted.
+
+## Attribution & License
+
+- **License**: [MIT](./LICENSE)
+- **Upstream**: Derived from `nidhinjs/prompt-master` (`49b3a72469b1e7287d66387004ccfcca90e5968a`, declared in [`SKILL.md`](./SKILL.md)).
